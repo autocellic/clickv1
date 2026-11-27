@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0f11">
+<meta name="apple-mobile-web-app-title" content="Click Track">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Click Track Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a stage tool — calm, exact, readable from a music stand in a dark pit.
+   IDEA: the conductor's click box: one big lamp, one big bar number, hardware-like controls.
+   PICTURE: the lamp + bar readout, which flashes red on downbeats, white on beats, blue on subdivisions.
+   COLOUR and TYPE: one night palette for both themes; Inter Tight tabular figures for readouts, Inter for labels.
+   LAYOUT: phone stacks readout, bar strip, controls, transport; iPad puts controls beside the readout. */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#17191c;--panel2:#1f2226;--line:#2c3035;--ink:#f3f0ea;--dim:#9ba1a8;--red:#ff4433;--blue:#6aa8ff;--focus:#ffffff}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-family:"Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+header h1{font:600 17px/1.2 "Inter Tight",Inter,sans-serif;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header h1 small{display:block;font:400 13px Inter,sans-serif;color:var(--dim)}
+.hb{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:15px}
+main{display:grid;gap:12px;padding:12px 14px 20px;max-width:1240px;margin:0 auto}
+.readout{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:44vh;user-select:none;-webkit-user-select:none}
+.top{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:flex-end}
+.barbox .lbl{color:var(--dim);font-size:14px}
+.barno{font-size:clamp(64px,19vw,150px);line-height:.95;font-weight:700;letter-spacing:-.02em}
+.barno.pick{color:var(--blue)}
+.ballfig{position:relative;flex:1;min-height:clamp(170px,26vh,320px);border-radius:12px;background:#121417;overflow:hidden}
+.ballfig canvas{position:absolute;inset:0;width:100%;height:100%}
+.meta{flex:1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;font-size:17px;padding-bottom:8px}
+.meta b{font-weight:600}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:14px}
+.pill.play{border-color:#3d4a3d;color:#cfe9cf}
+.pill.ferm{background:var(--red);border-color:var(--red);color:#fff}
+.cue{color:var(--blue)}
+.hint{color:var(--dim);font-size:14px;margin:0}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.cell{flex:none;width:64px;min-height:62px;padding:6px 4px;border-radius:10px;border:1px solid var(--line);background:var(--panel);text-align:center;scroll-snap-align:center;position:relative}
+.cell .n{font:600 18px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.cell .m{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .dots{position:absolute;top:4px;right:5px;display:flex;gap:3px}
+.dot{width:6px;height:6px;border-radius:50%}
+.dot.f{background:var(--red)}.dot.c{background:var(--blue)}.dot.r{background:var(--dim)}
+.cell.sel{border-color:var(--ink)}
+.cell.inloop{background:var(--panel2)}
+.cell.cur{background:var(--ink);color:var(--bg)}.cell.cur .m{color:#444}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.field label,.field .fl{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);margin-bottom:4px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
+.step button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:22px;line-height:1}
+.step input{height:44px;width:100%;text-align:center;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:600 20px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.tog{font-size:13px;padding:2px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);min-height:28px}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.transport{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.big{min-height:72px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);font:600 20px "Inter Tight",sans-serif}
+#play{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#play.on{background:var(--red);border-color:var(--red);color:#fff}
+#ferm{grid-column:1/-1;min-height:84px}
+#ferm.hold{background:var(--red);border-color:var(--red);color:#fff;animation:pulse 1s ease-in-out infinite}
+#ferm:disabled{opacity:.45}
+@keyframes pulse{50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){#ferm.hold{animation:none}}
+.warn{background:#2a1714;border:1px solid #5a2a22;border-radius:12px;padding:10px 12px;font-size:14px}
+.warn ul{margin:4px 0 0;padding-left:18px}
+.foot{color:var(--dim);font-size:13px}
+/* sheets */
+.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:10;padding:env(safe-area-inset-top) 0 0}
+.sheet.open{display:flex}
+.sheet .box{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:min(720px,100%);max-height:92vh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{font:600 22px "Inter Tight",sans-serif;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row span small{display:block;color:var(--dim);font-size:13px}
+.row select,.row input[type=range]{max-width:55%}
+select{min-height:44px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);padding:0 10px;font-size:16px}
+textarea{width:100%;min-height:46vh;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:15px/1.45 ui-monospace,Menlo,monospace}
+.txt{width:100%;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);padding:0 10px;font-size:16px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btnrow button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.btnrow .pri{background:var(--ink);color:var(--bg)}
+.lib{list-style:none;margin:0;padding:0}
+.lib li{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lib li span{flex:1}.lib li small{display:block;color:var(--dim)}
+.lib button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+kbd{font:13px ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+@media (min-width:900px){
+ main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+ .readout{grid-row:span 2;min-height:420px}
+ .strip,.warn,.foot{grid-column:1/-1}
+}
+@media (max-width:380px){.fields{gap:8px}.step{grid-template-columns:40px minmax(0,1fr) 40px}}
+</style>
+</head>
+<body>
+<header>
+ <h1 id="title">Click Track Player<small id="sub">Demo score loaded</small></h1>
+ <button class="hb" id="bOpen" title="Open a score (.txt) and cue sounds">Open</button>
+ <button class="hb" id="bLib">Library</button>
+ <button class="hb" id="bEdit">Edit</button>
+ <button class="hb" id="bSet" aria-label="Settings">⚙︎</button>
+ <input type="file" id="file" multiple accept=".txt,text/plain,.wav,.aif,.aiff,.mp3,.m4a,audio/*" hidden>
+</header>
+<main>
+ <section class="readout" id="readout" aria-live="off">
+  <div class="top">
+  <div class="barbox"><div class="lbl" id="barLbl">Bar</div><div class="barno num" id="barNo">1</div></div>
+  <div class="meta">
+   <span class="pill" id="status">Ready</span>
+   <span>Beat <b class="num" id="beat">–</b></span>
+   <span>♩ = <b class="num" id="tempo">–</b></span>
+   <span id="meter" class="num"></span>
+   <span id="rep"></span>
+   <span id="loopc"></span>
+   <span class="cue" id="cue"></span>
+  </div>
+  </div>
+  <div class="ballfig"><canvas id="ball" aria-label="Bouncing ball: lands on each beat; upcoming beats scroll in from the right"></canvas></div>
+  <p class="hint" id="hint">The ball lands on every beat. Red lines are downbeats, white are beats, blue are subdivisions.</p>
+ </section>
+
+ <div class="fields">
+  <div class="field"><label for="goto"><span>Go to bar</span><kbd>g</kbd></label>
+   <div class="step"><button data-f="goto" data-d="-1" aria-label="Previous bar">−</button><input id="goto" inputmode="numeric" class="num"><button data-f="goto" data-d="1" aria-label="Next bar">+</button></div></div>
+  <div class="field"><label for="pickup"><span>Pickup bars</span><kbd>u</kbd></label>
+   <div class="step"><button data-f="pickup" data-d="-1" aria-label="Fewer pickup bars">−</button><input id="pickup" inputmode="numeric" class="num"><button data-f="pickup" data-d="1" aria-label="More pickup bars">+</button></div></div>
+  <div class="field"><label for="scale"><span>Tempo scaler %</span><kbd>t</kbd></label>
+   <div class="step"><button data-f="scale" data-d="-1" aria-label="Slower">−</button><input id="scale" inputmode="numeric" class="num"><button data-f="scale" data-d="1" aria-label="Faster">+</button></div></div>
+  <div class="field"><div class="fl"><label for="loopto" style="margin:0"><span>Loop to bar</span></label><button class="tog" id="loopOn" aria-pressed="false">Loop off</button></div>
+   <div class="step"><button data-f="loopto" data-d="-1" aria-label="Loop end earlier">−</button><input id="loopto" inputmode="numeric" class="num"><button data-f="loopto" data-d="1" aria-label="Loop end later">+</button></div></div>
+ </div>
+
+ <div class="transport">
+  <button class="big" id="play">Play</button>
+  <button class="big" id="cont">Continue</button>
+  <button class="big" id="ferm" disabled>Release fermata</button>
+ </div>
+
+ <div class="strip" id="strip" aria-label="Bars — tap to set the start bar"></div>
+ <div class="warn" id="warn" hidden></div>
+ <p class="foot" id="foot"></p>
+</main>
+
+<div class="sheet" id="shEdit"><div class="box">
+ <h2>Score text <button class="hb" data-close>Done</button></h2>
+ <textarea id="src" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+ <div class="btnrow"><input class="txt" id="saveName" placeholder="Name for library" style="flex:1"></div>
+ <div class="btnrow"><button class="pri" id="apply">Apply</button><button id="saveLib">Apply and save to library</button></div>
+ <p class="foot" id="editMsg"></p>
+</div></div>
+
+<div class="sheet" id="shLib"><div class="box">
+ <h2>Library <button class="hb" data-close>Done</button></h2>
+ <p class="foot">Scores you open are saved here on this device, together with their cue sounds.</p>
+ <ul class="lib" id="libList"></ul>
+</div></div>
+
+<div class="sheet" id="shSet"><div class="box">
+ <h2>Settings <button class="hb" data-close>Done</button></h2>
+ <div class="row"><span>Click sound</span><select id="sSound"><option value="beep">Beep</option><option value="wood">Woodblock</option><option value="tick">Tick</option></select></div>
+ <div class="row"><span>Master volume</span><input type="range" id="sVol" min="0" max="1.5" step="0.05"></div>
+ <div class="row"><span>Subdivisions<small>Score command <kbd>subdiv</kbd></small></span><button class="tog" id="sSub" aria-pressed="true">On</button></div>
+ <div class="row"><span>Hold fermatas<small>Waits for the fermata button or pedal</small></span><button class="tog" id="sFerm" aria-pressed="true">On</button></div>
+ <div class="row"><span>Downbeats only</span><button class="tog" id="sFirst" aria-pressed="false">Off</button></div>
+ <div class="row"><span>Spoken bar numbers<small>Uses the phone's voice; timing is approximate</small></span><button class="tog" id="sVoice" aria-pressed="true">On</button></div>
+ <div class="row"><span>Voice timing<small id="oLead">Speak 150 ms early to cover the voice's start-up delay</small></span><input type="range" id="sLead" min="0" max="500" step="10"></div>
+ <div class="row"><span>Speak</span><select id="sFilt"><option value="0">Every bar</option><option value="1">Every 5 bars</option><option value="2">Every 10 bars</option></select></div>
+ <div class="row"><span>Voice language</span><select id="sLang"><option value="english">English</option><option value="deutsch">Deutsch</option><option value="espanol">Español</option><option value="portugues">Português</option></select></div>
+ <div class="row"><span>Beat count</span><select id="sDir"><option value="up">Up</option><option value="down">Down</option></select></div>
+ <div class="row"><span>Bounce gravity<small>Higher: longer hang at the top, sharper fall into the beat</small></span><input type="range" id="sGrav" min="1" max="80" step="1"></div>
+ <div class="row"><span>Trajectory line<small>Opacity of the ball's path; far left turns it off</small></span><input type="range" id="sTrail" min="0" max="1" step="0.05"></div>
+ <div class="row"><span>Keep screen awake while playing</span><button class="tog" id="sWake" aria-pressed="true">On</button></div>
+ <h2 style="margin-top:18px">Pedals and keys</h2>
+ <p class="foot">Bluetooth page-turner pedals act as keyboards. Tap Learn, then press the pedal. Fixed keys: <kbd>g</kbd> <kbd>u</kbd> <kbd>t</kbd> <kbd>l</kbd> select fields; Shift resets them.</p>
+ <div id="keyRows"></div>
+ <div class="btnrow"><button id="keyReset">Reset keys</button></div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('ctp.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('ctp.'+k,JSON.stringify(v))}catch{}}};
+
+const DEMO=`# Demo score (Click Tracker syntax). Replace with your own.
+first 1
+t 96
+4/4 x 2
+3/4
+5/8
+2+3+2/8
+tc 60 6
+3/4 x 2
+t 72
+1 b
+1
+0.5 s
+0.5 s
+1 f
+rep 3 2
+3/4
+t 120
+3+2/8 + 2+3/16 + 3/8
+4/4`;
+
+/* ---------- parser ---------- */
+const num=s=>{if(s==null)return NaN;if(String(s).includes(':')){const[a,b]=s.split(':').map(Number);return a/b}return Number(s)};
+const rxSeg=/^(\d+(?:\+\d+)*)\/(\d*\.?\d+)$/;
+const rxBeat=/^(\d*\.?\d+(?::\d*\.?\d+)?)((?:\s+[bsf])*)$/i;
+function barGroups(t){
+ if(!/^\d/.test(t)||!t.includes('/'))return null;
+ const segs=t.split(/\s\+\s/),out=[];
+ for(let si=0;si<segs.length;si++){
+  const m=rxSeg.exec(segs[si].replace(/\s/g,''));if(!m)return null;
+  const den=+m[2],nums=m[1].split('+').map(Number),first=si===0?'b':'s';
+  if(nums.length===1)for(let j=0;j<nums[0];j++)out.push({d:4/den,k:j?'n':first});
+  else nums.forEach((g,j)=>out.push({d:g*4/den,k:j?'n':first}));
+ }
+ return out.length?out:null;
+}
+const beatsOfLine=t=>{const g=barGroups(t);if(g)return g.length;return rxBeat.test(t)?1:0};
+
+function parse(text,cues){
+ const warns=[],W=(n,m)=>warns.push({n,m});
+ let lines=[];
+ text.replace(/\r/g,'').split('\n').forEach((raw,i)=>{
+  raw.replace(/(#|\/\/).*$/,'').split(';').forEach(p=>{
+   const t=p.replace(/,/g,' ').replace(/\s+/g,' ').trim();
+   if(t)lines.push({t,n:i+1,rep:null});
+  });
+ });
+ // "ITEM x N"
+ let a=[];for(const L of lines){const m=/^(.*\S)\s+x\s+(\d+)$/i.exec(L.t);if(m&&!/^rep\b/i.test(L.t)){for(let k=0;k<+m[2];k++)a.push({...L,t:m[1]})}else a.push(L)}
+ // rep X Y
+ const ex=[];
+ for(let i=0;i<a.length;){
+  const m=/^rep\s+(\S+)\s+(\d+)$/i.exec(a[i].t);
+  if(!m){ex.push(a[i]);i++;continue}
+  const X=num(m[1]),Y=+m[2];let j=i+1,c=0;const blk=[];
+  while(j<a.length&&c<X-1e-9){c+=beatsOfLine(a[j].t);blk.push(a[j]);j++}
+  if(Math.abs(c-X)>1e-9)W(a[i].n,`rep ${m[1]} ${Y}: the following lines give ${c} beats, not ${X}.`);
+  for(let k=0;k<Y;k++)blk.forEach(b=>ex.push({...b,rep:{k:k+1,of:Y}}));
+  i=j;
+ }
+ const S={subdiv:1,fermata:1,voice:1,barFilt:0,lang:'english',direction:'up',first:1,pickup:0};
+ const events=[],bars=[];let q=60,base=4,vol=10,tc=null,sec=0,pend=[],cur=null,meterNext='';
+ const tAt=u=>u>=tc.span?tc.q1:tc.q0+(tc.q1-tc.q0)*Math.pow(Math.max(0,u/tc.span),tc.c);
+ const integ=(x0,x1)=>{const N=16,h=(x1-x0)/N;if(h<=0)return 0;let s=60/tAt(x0)+60/tAt(x1);for(let i=1;i<N;i++)s+=(i%2?4:2)*60/tAt(x0+i*h);return s*h/3};
+ const newBar=label=>{cur={idx:bars.length,num:0,startEv:events.length,label,beats:0,startSec:sec,tempo:q,ferm:0,cue:0,rep:null};bars.push(cur)};
+ const beat=(d,k,f,L)=>{
+  if(!(d>0)){W(L.n,`Beat length "${d}" ignored.`);return}
+  let dur,tempo;
+  if(tc){tempo=tAt(tc.pos);const end=tc.pos+d;
+   dur=end<=tc.span?integ(tc.pos,end):integ(tc.pos,tc.span)+(end-tc.span)*60/tc.q1;
+   tc.pos=end;if(tc.pos>=tc.span-1e-9){q=tc.q1;tc=null}}
+  else{tempo=q;dur=d*60/q}
+  if(cur.beats===0)cur.tempo=tempo;
+  if(f)cur.ferm=1;if(pend.length)cur.cue=1;if(L.rep&&!cur.rep)cur.rep=L.rep;
+  events.push({sec,dur,k,f,vol,bar:cur.idx,bi:cur.beats,cues:pend,rep:L.rep,tempo,line:L.n});
+  pend=[];cur.beats++;sec+=dur;
+ };
+ for(const L of ex){
+  const t=L.t,w=t.split(' '),c=w[0].toLowerCase();
+  const g=barGroups(t);
+  if(g){newBar(t.replace(/\s/g,''));g.forEach(x=>beat(x.d,x.k,false,L));continue}
+  const mb=rxBeat.exec(t);
+  if(mb){const fl=(mb[2]||'').toLowerCase().split(/\s+/);const b=fl.includes('b'),s=fl.includes('s'),f=fl.includes('f');
+   if(b||!cur)newBar('');beat(num(mb[1]),b?'b':s?'s':'n',f,L);continue}
+  const v1=w[1],nv=num(v1);
+  switch(c){
+   case't':if(nv>0){base=w[2]?num(w[2]):4;q=nv*4/base;tc=null}else W(L.n,`Bad tempo: ${t}`);break;
+   case'tc':{const target=nv*4/base,span=num(w[2]);if(!(target>0&&span>0)){W(L.n,`Bad tc: ${t}`);break}
+    const startQ=tc?tc.q1:q;const cv=w[3]!=null?num(w[3]):(target<startQ?0.5:0.8);
+    tc={q0:startQ,q1:target,span,pos:0,c:isFinite(cv)?cv:1};break}
+   case'vol':vol=isFinite(nv)?Math.max(0,Math.min(10,nv)):10;break;
+   case'cue':{const name=w.slice(1).join(' ');if(!name)break;pend=[...pend,name];if(!findCue(cues,name))W(L.n,`Cue "${name}" not found. Open its sound file together with the score.`);break}
+   case'voice':S.voice=nv?1:0;break;
+   case'first':if(isFinite(nv))S.first=Math.round(nv);break;
+   case'pickup':if(isFinite(nv))S.pickup=Math.max(0,Math.round(nv));break;
+   case'bar-filt':if([0,1,2].includes(nv))S.barFilt=nv;break;
+   case'direction':S.direction=v1==='down'?'down':'up';break;
+   case'subdiv':S.subdiv=nv?1:0;break;
+   case'fermata':S.fermata=nv?1:0;break;
+   case'par':for(const x of w.slice(1)){const y=x.toLowerCase();if(y==='cl')S.voice=0;else if(y==='clst')S.voice=1;else if(['english','deutsch','espanol','portugues'].includes(y))S.lang=y}break;
+   case'audiooutput':case'subpatch':case'osc':break;
+   default:W(L.n,`Didn't understand "${t}" — skipped.`);
+  }
+ }
+ if(pend.length)events.push({sec,dur:0,k:'x',f:false,vol,bar:Math.max(0,bars.length-1),bi:-1,cues:pend,rep:null,tempo:q,line:0});
+ if(tc)W(0,'A tc tempo change runs past the end of the score.');
+ bars.forEach(b=>b.num=S.first+b.idx);
+ return{events,bars,warns,S,total:sec};
+}
+const normName=s=>s.toLowerCase().replace(/\.(wav|aiff?|mp3|m4a)$/,'').replace(/[\s_\-]/g,'');
+function findCue(map,name){return map.get(normName(name))}
+
+/* ---------- state ---------- */
+const DEF_KEYS={' ':'toggle','f':'release','p':'cont','PageDown':'release','ArrowRight':'release'};
+const ACT={toggle:'Play / stop',release:'Release fermata',cont:'Continue from last bar'};
+const prefs=Object.assign({sound:'beep',vol:1,first:false,wake:true,lead:150,grav:14,trail:0.35},store.get('prefs',{}));
+let keys=store.get('keys',null)||{...DEF_KEYS};
+let score={name:'Demo',text:DEMO};let cueBufs=new Map(),cueRaw=new Map();
+let P=null;            // parsed
+let opt={};            // score-level toggles (user-editable)
+let ui={goto:1,pickup:0,scale:100,loopto:1,loop:false};
+let ctx=null,master=null,clicks={};
+let lastBar=0;
+
+/* ---------- audio ---------- */
+function ensureCtx(){
+ if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC({latencyHint:'interactive'});master=ctx.createGain();master.gain.value=prefs.vol;master.connect(ctx.destination);buildClicks()}
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ if(ctx.state!=='running')ctx.resume().catch(()=>{});
+ return ctx;
+}
+function buildClicks(){
+ const sr=ctx.sampleRate,F={b:1760,n:880,s:1320};
+ for(const k in F){
+  const f=F[k],len=Math.floor(sr*(prefs.sound==='beep'?0.05:0.035)),buf=ctx.createBuffer(1,len,sr),d=buf.getChannelData(0);
+  let lp=0;
+  for(let i=0;i<len;i++){const t=i/sr;let v;
+   if(prefs.sound==='beep')v=Math.sin(2*Math.PI*f*t)*Math.exp(-t*90);
+   else if(prefs.sound==='wood')v=(Math.sin(2*Math.PI*f*0.6*t)+0.5*Math.sin(2*Math.PI*f*1.47*t))*Math.exp(-t*160)*0.8;
+   else{const nz=Math.random()*2-1;lp+=(nz-lp)*Math.min(1,f/sr*6);v=(nz-lp)*Math.exp(-t*260)*1.4}
+   if(i<20)v*=i/20;d[i]=v*0.9}
+  clicks[k]=buf;
+ }
+}
+const live=[];
+function playBuf(buf,when,gain){
+ const s=ctx.createBufferSource();s.buffer=buf;const g=ctx.createGain();g.gain.value=gain;s.connect(g).connect(master);s.start(Math.max(when,ctx.currentTime));
+ live.push({s,t:when});if(live.length>64)live.splice(0,live.length-64);
+}
+async function decodeInto(name,ab){
+ ensureCtx();
+ try{const buf=await ctx.decodeAudioData(ab.slice(0));cueBufs.set(normName(name),buf);cueRaw.set(name,ab);return true}catch{return false}
+}
+
+/* ---------- engine ---------- */
+const E={on:false,pre:[],preI:0,idx:0,start:0,aA:0,aS:0,scale:1,hold:null,endAt:null,vis:[],past:[],timers:[],loops:0,spokeFirst:false,spoken:new Set()};
+const tOf=it=>E.aA+(it.secRel-E.aS)/E.scale;
+function loopEnd(){if(!ui.loop)return -1;const L=barIdx(ui.loopto);if(L<E.start)return -1;return L+1<P.bars.length?P.bars[L+1].startEv:P.events.length}
+// st = {preI,idx,aA,aS,loops}: E itself, or a copy used to look ahead without consuming anything
+function peekOn(st){
+ if(st.preI<E.pre.length)return E.pre[st.preI];
+ const le=loopEnd();
+ if(le>=0&&st.idx===le){const bs=st.idx<P.events.length?P.events[st.idx].sec:P.total;const bA=st.aA+(bs-st.aS)/E.scale;
+  st.idx=P.bars[E.start].startEv;st.aS=P.events[st.idx].sec;st.aA=bA;st.loops++;}
+ if(st.idx>=P.events.length)return null;
+ const ev=P.events[st.idx];return{ev,secRel:ev.sec};
+}
+const advOn=st=>{if(st.preI<E.pre.length)st.preI++;else st.idx++};
+const peek=()=>peekOn(E),adv=()=>advOn(E);
+// upcoming (not yet scheduled) items up to audio time `until`; stops after a held fermata
+function future(until){
+ const out=[];if(!E.on||E.hold)return out;
+ const st={preI:E.preI,idx:E.idx,aA:E.aA,aS:E.aS,loops:E.loops};
+ for(let n=0;n<600;n++){const it=peekOn(st);if(!it)break;const t=st.aA+(it.secRel-st.aS)/E.scale;if(t>until)break;
+  out.push({t,ev:it.ev,pick:it.pick,say:it.say,loops:st.loops});advOn(st);if(it.ev.f&&opt.fermata&&it.pick==null)break}
+ return out;
+}
+const audible=ev=>ev.k!=='x'&&!(ev.k==='s'&&!opt.subdiv)&&!(prefs.first&&ev.k!=='b');
+const outLat=()=>ctx?(ctx.outputLatency||ctx.baseLatency||0):0;
+function start(fromBar){
+ if(!P.events.length)return;
+ ensureCtx();
+ stopAll(true);
+ const b=P.bars[fromBar];if(!b)return;
+ E.start=fromBar;E.idx=b.startEv;E.pre=[];E.preI=0;E.loops=0;E.hold=null;E.endAt=null;E.spokeFirst=false;E.spoken=new Set();E.past=[];
+ const nb=P.bars[fromBar+1],barDur=(nb?nb.startSec:P.total)-b.startSec,evs=P.events.slice(b.startEv,nb?nb.startEv:P.events.length).filter(e=>e.k!=='x');
+ const np=ui.pickup;
+ for(let k=0;k<np;k++){const off=b.startSec-(np-k)*barDur;evs.forEach(ev=>E.pre.push({ev,secRel:ev.sec-b.startSec+off,pick:np-k,say:np+1-k}))}
+ E.scale=ui.scale/100;
+ const first=E.pre[0]||{secRel:b.startSec};
+ // leave room so the first spoken number can start early enough
+ E.aS=first.secRel;E.aA=ctx.currentTime+Math.max(0.12,(opt.voice?prefs.lead/1000:0)+0.08);
+ E.on=true;wake(true);tick();render();
+}
+function stopAll(quiet){
+ E.on=false;E.hold=null;E.vis=[];E.timers.forEach(clearTimeout);E.timers=[];
+ if(ctx){const now=ctx.currentTime;for(const x of live)if(x.t>now-0.001)try{x.s.stop()}catch{}}
+ live.length=0;try{speechSynthesis.cancel()}catch{}
+ if(!quiet){wake(false);setStatus('Stopped');render()}
+}
+function schedule(it,t){
+ const ev=it.ev,pick=it.pick!=null;
+ if(audible(ev))playBuf(clicks[ev.k],t,(ev.vol/10)*(ev.k==='b'?1:0.85));
+ if(!pick)for(const c of ev.cues){const b=findCue(cueBufs,c);if(b)playBuf(b,t,1)}
+ E.vis.push({t,it});
+}
+// Speech is planned further ahead than clicks, so it can start early by prefs.lead ms
+function planSpeech(now){
+ if(!opt.voice||!('speechSynthesis' in window))return;
+ const lead=prefs.lead/1000;
+ for(const f of future(now+lead+0.35)){
+  if(f.ev.bi!==0)continue;
+  const key=f.pick!=null?'p'+f.pick:'m'+f.loops+':'+f.ev.bar;
+  if(E.spoken.has(key))continue;E.spoken.add(key);
+  let say=null;
+  if(f.pick!=null)say=f.say;
+  else{const n=P.bars[f.ev.bar].num,fl=opt.barFilt;if(!E.spokeFirst||fl===0||(fl===1&&n%5===0)||(fl===2&&n%10===0))say=sayNum(n);E.spokeFirst=true}
+  if(say==null)continue;
+  const ms=(f.t+outLat()-ctx.currentTime-lead)*1000;
+  E.timers.push(setTimeout(()=>speak(say),Math.max(0,ms)));
+ }
+}
+// 1–99 as is; 100, 200… spoken in full as landmarks; then 101 → "1", 102 → "2" …
+const sayNum=n=>{const r=((n%100)+100)%100;return r===0&&n!==0?n:r};
+const LANG={english:'en-US',deutsch:'de-DE',espanol:'es-ES',portugues:'pt-PT'};
+function speak(n){try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(n));u.lang=LANG[opt.lang]||'en-US';u.rate=1.6;u.volume=1;speechSynthesis.speak(u)}catch{}}
+function tick(){
+ if(!E.on||!ctx)return;
+ const now=ctx.currentTime;
+ planSpeech(now);
+ while(!E.hold){
+  const it=peek();
+  if(!it){if(E.endAt==null){E.endAt=E.aA+(P.total-E.aS)/E.scale}break}
+  const t=tOf(it);if(t>now+0.15)break;
+  schedule(it,t);adv();
+  if(it.ev.f&&opt.fermata&&it.pick==null)E.hold={it,t};
+ }
+ if(E.endAt!=null&&now>E.endAt+0.15){stopAll();setStatus('Finished')}
+}
+setInterval(tick,25);
+function release(){
+ if(!E.on||!E.hold)return;
+ const h=E.hold;E.hold=null;
+ const nx=peek();if(!nx){tick();return}
+ const minT=h.t+h.it.ev.dur/E.scale;
+ E.aS=nx.secRel;E.aA=Math.max(ctx.currentTime+0.03,minT);
+ tick();render();
+}
+function setScale(v){
+ if(E.on&&!E.hold){const nx=peek();if(nx){const t=tOf(nx);E.aS=nx.secRel;E.aA=t}}
+ else if(E.on&&E.hold){/* anchor reset on release */}
+ E.scale=v/100;
+}
+
+/* ---------- display ---------- */
+let shown=null;
+function heard(){if(!ctx)return 0;try{const o=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();if(o&&o.contextTime>0)return o.contextTime}catch{}return ctx.currentTime-(ctx.outputLatency||0)}
+function frame(){
+ const h=heard();
+ if(E.on&&E.vis.length){let it=null;while(E.vis.length&&E.vis[0].t<=h){const v=E.vis.shift();it=v.it;E.past.push({t:v.t,ev:v.it.ev,pick:v.it.pick})}
+  if(E.past.length>48)E.past.splice(0,E.past.length-48);if(it)showItem(it)}
+ drawBall(h);
+ requestAnimationFrame(frame);
+}
+
+/* ---------- bouncing ball ---------- */
+const cv=$('#ball'),g2=cv.getContext('2d');let CW=0,CH=0,win=3;
+const ballRO=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;CW=r.width;CH=r.height;cv.width=Math.round(CW*d);cv.height=Math.round(CH*d);g2.setTransform(d,0,0,d,0,0)});
+ballRO.observe(cv);
+const COL={b:'#ff4433',n:'#f3f0ea',s:'#6aa8ff',x:'#9ba1a8'};
+// log-shaped arc: shoots up off the beat, hangs near the top, then falls ever faster into the next beat
+const APEX=0.3;
+// A parabola raised to a power below 1: steep launch, ever-faster drop into the beat, and a round top (no flat "ceiling").
+// Gravity sets the power: 1 = plain ballistic parabola, lower = sharper pull into the beat.
+function arc(p){
+ p=Math.max(0,Math.min(1,p));
+ const q=p<APEX?0.5*p/APEX:0.5+0.5*(p-APEX)/(1-APEX);          // apex comes early, the fall takes longer
+ const c=1-0.65*Math.log(prefs.grav)/Math.log(80);
+ return Math.pow(4*q*(1-q),c);
+}
+const amp=gap=>1-0.75*Math.exp(-gap/0.8);   // longer gaps bounce higher, easing toward (never pinned to) the top
+function previewList(){
+ if(!P||!P.bars.length)return[];
+ const b=P.bars[barIdx(ui.goto)],sc=ui.scale/100,out=[];
+ for(let i=b.startEv;i<P.events.length&&out.length<80;i++){const ev=P.events[i];const t=(ev.sec-b.startSec)/sc+0.35;if(t>12)break;out.push({t,ev})}
+ return out;
+}
+function drawBall(h){
+ if(!CW||!CH)return;
+ const floor=CH-28,bx=Math.round(CW*0.26),R=Math.max(9,Math.min(16,CH*0.065));
+ let list,now;
+ if(E.on){list=[...E.past,...E.vis.map(v=>({t:v.t,ev:v.it.ev,pick:v.it.pick})),...future(h+win+0.5)];now=h;
+  if(E.hold&&!E.vis.length&&h>E.hold.t)now=E.hold.t}   // freeze the scroll while a fermata is held
+ else{list=previewList();now=0}
+ const aud=list.filter(x=>audible(x.ev));
+ let prev=null,next=null;for(const x of aud){if(x.t<=now)prev=x;else{next=x;break}}
+ // look-ahead window follows the beat length (smoothly), so slow tempos still show the next beat
+ const gap=next&&prev?next.t-prev.t:next?next.ev.dur/E.scale:1;
+ const target=Math.max(1.6,Math.min(8,gap*3.2));win+=(target-win)*0.04;
+ const pps=(CW-bx)/win;
+ g2.clearRect(0,0,CW,CH);
+ // impact glow
+ const since=prev?now-prev.t:9,glow=E.on?Math.max(0,1-since/0.18):0;
+ if(glow>0){g2.globalAlpha=glow*0.35;g2.fillStyle=COL[prev.ev.k];g2.fillRect(0,floor,CW,CH-floor);g2.globalAlpha=1}
+ g2.strokeStyle='#2c3035';g2.lineWidth=1;g2.beginPath();g2.moveTo(0,floor+.5);g2.lineTo(CW,floor+.5);g2.stroke();
+ // beat ticks
+ g2.font='600 13px "Inter Tight",Inter,sans-serif';g2.textAlign='center';
+ for(const x of list){
+  const px=bx+(x.t-now)*pps;if(px<-20||px>CW+20)continue;
+  const k=x.ev.k,down=x.ev.bi===0,au=audible(x.ev);
+  const hgt=down?floor*0.36:k==='s'?floor*0.1:floor*0.18;
+  g2.globalAlpha=(au?1:0.25)*(px<bx-2?0.45:1);
+  g2.strokeStyle=COL[down?'b':k];g2.lineWidth=down?4:k==='s'?2:3;g2.lineCap='round';
+  g2.beginPath();g2.moveTo(px,floor);g2.lineTo(px,floor-hgt);g2.stroke();
+  if(down&&k!=='x'){g2.fillStyle=COL.b;g2.fillText(x.pick!=null?'P'+x.pick:String(P.bars[x.ev.bar].num),px,floor-hgt-8)}
+  if(x.ev.f){g2.strokeStyle=COL.b;g2.lineWidth=2;g2.beginPath();g2.arc(px,floor-hgt-14,8,Math.PI,0);g2.stroke();g2.fillStyle=COL.b;g2.beginPath();g2.arc(px,floor-hgt-16,2,0,7);g2.fill()}
+  if(x.ev.cues&&x.ev.cues.length&&x.pick==null){g2.fillStyle=COL.s;g2.beginPath();g2.moveTo(px,floor+6);g2.lineTo(px+6,floor+12);g2.lineTo(px,floor+18);g2.lineTo(px-6,floor+12);g2.fill()}
+ }
+ g2.globalAlpha=1;
+ const top=R+26,maxH=floor-R-top;
+ // trajectory: the path of the ball's centre, past and upcoming
+ if(prefs.trail>0){
+  g2.globalAlpha=prefs.trail;g2.strokeStyle=COL.n;g2.lineWidth=2;g2.lineJoin='round';g2.beginPath();
+  for(let i=0;i+1<aud.length;i++){
+   const a=aud[i],b=aud[i+1],xa=bx+(a.t-now)*pps,xb=bx+(b.t-now)*pps;
+   if(xb<-10||xa>CW+10)continue;
+   const A=amp(b.t-a.t),N=Math.max(8,Math.min(48,Math.round((xb-xa)/4)));
+   for(let j=0;j<=N;j++){const p=j/N,x=xa+(xb-xa)*p,y=floor-R-arc(p)*maxH*A;j?g2.lineTo(x,y):g2.moveTo(x,y)}
+  }
+  g2.stroke();g2.globalAlpha=1;
+ }
+ // ball
+ let y=floor-R,squash=0;
+ if(next&&(prev||E.on)){
+  const t0=prev?prev.t:next.t-Math.max(0.25,next.ev.dur/E.scale),p=(now-t0)/(next.t-t0);
+  y=floor-R-arc(p)*maxH*amp(next.t-t0);
+  if(prev)squash=Math.max(0,1-(now-prev.t)/0.07);
+ }else if(!E.on&&next){y=floor-R-maxH*0.55}
+ const ballCol=next?COL[next.ev.bi===0?'b':next.ev.k]:prev?COL[prev.ev.k]:COL.n;
+ const hold=E.on&&E.hold&&!next;
+ g2.fillStyle='rgba(0,0,0,.35)';g2.beginPath();g2.ellipse(bx,floor+3,R*(1.1-0.4*(floor-R-y)/maxH),3,0,0,7);g2.fill();
+ g2.fillStyle=ballCol;g2.beginPath();g2.ellipse(bx,y+squash*R*0.3,R*(1+squash*0.35),R*(1-squash*0.3),0,0,7);g2.fill();
+ if(hold){const pulse=0.5+0.5*Math.sin(performance.now()/180);g2.strokeStyle=COL.b;g2.globalAlpha=0.4+0.6*pulse;g2.lineWidth=3;g2.beginPath();g2.arc(bx,y,R+6+pulse*4,0,7);g2.stroke();g2.globalAlpha=1}
+}
+requestAnimationFrame(frame);
+function showItem(it){
+ const ev=it.ev,bar=P.bars[ev.bar];shown=it;
+ if(it.pick!=null){$('#barLbl').textContent='Pickup';$('#barNo').textContent=it.pick;$('#barNo').className='barno num pick'}
+ else{$('#barLbl').textContent='Bar';$('#barNo').textContent=bar.num;$('#barNo').className='barno num';
+  if(lastBar!==ev.bar){lastBar=ev.bar;markCur()}}
+ const bi=opt.direction==='down'?bar.beats-ev.bi:ev.bi+1;
+ $('#beat').textContent=ev.bi<0?'–':`${bi}/${bar.beats}`;
+ $('#tempo').textContent=fmtT(ev.tempo*E.scale);
+ $('#meter').textContent=bar.label;
+ $('#rep').textContent=ev.rep&&it.pick==null?`Repeat ${ev.rep.k} of ${ev.rep.of}`:'';
+ $('#loopc').textContent=E.loops?`Loop ${E.loops+1}`:'';
+ if(ev.cues.length&&it.pick==null)$('#cue').textContent='Cue: '+ev.cues.join(', ');
+ else if(ev.bi===0)$('#cue').textContent='';
+ if(E.hold&&E.hold.it===it)setStatus('Fermata');else if(E.on)setStatus('Playing');
+ render();
+}
+const fmtT=v=>Math.abs(v-Math.round(v))<0.05?String(Math.round(v)):v.toFixed(1);
+function setStatus(s){const el=$('#status');el.textContent=s;el.className='pill'+(s==='Playing'?' play':s==='Fermata'?' ferm':'')}
+function render(){
+ $('#play').textContent=E.on?'Stop':'Play';$('#play').classList.toggle('on',E.on);
+ const fb=$('#ferm'),holding=!!(E.on&&E.hold&&shown===E.hold.it);
+ fb.disabled=!(E.on&&opt.fermata&&P.events.some(e=>e.f));fb.classList.toggle('hold',holding);
+ fb.textContent=holding?'Release fermata — tap':'Release fermata';
+ for(const f of ['goto','pickup','scale','loopto']){const el=$('#'+f);if(document.activeElement!==el)el.value=ui[f]}
+ const lb=$('#loopOn');lb.setAttribute('aria-pressed',ui.loop);lb.textContent=ui.loop?'Loop on':'Loop off';
+}
+function barIdx(n){return Math.max(0,Math.min(P.bars.length-1,n-opt.first))}
+function renderStrip(){
+ const s=$('#strip');
+ s.innerHTML=P.bars.map(b=>`<button class="cell" data-b="${b.idx}"><div class="dots">${b.ferm?'<i class="dot f"></i>':''}${b.cue?'<i class="dot c"></i>':''}${b.rep?'<i class="dot r"></i>':''}</div><div class="n">${b.num}</div><div class="m">${esc(b.label||b.beats+' beats')}</div><div class="m">♩${fmtT(b.tempo)}</div></button>`).join('');
+ markSel();
+}
+function markSel(){
+ const g=barIdx(ui.goto),L=ui.loop?barIdx(ui.loopto):-1;
+ document.querySelectorAll('.cell').forEach((c,i)=>{c.classList.toggle('sel',i===g);c.classList.toggle('inloop',L>=g&&i>=g&&i<=L)});
+}
+function markCur(){
+ const s=$('#strip');s.querySelectorAll('.cur').forEach(c=>c.classList.remove('cur'));
+ const c=s.children[lastBar];if(c){c.classList.add('cur');s.scrollTo({left:c.offsetLeft-s.clientWidth/2+32,behavior:'smooth'})}
+}
+
+/* ---------- load score ---------- */
+function load(sc,keepUi){
+ score=sc;P=parse(sc.text,cueBufs);opt={...P.S};
+ const first=opt.first,last=first+Math.max(0,P.bars.length-1);
+ if(!keepUi)ui={goto:first,pickup:P.S.pickup,scale:ui.scale||100,loopto:last,loop:false};
+ ui.goto=Math.min(Math.max(ui.goto,first),last);ui.loopto=Math.min(Math.max(ui.loopto,first),last);
+ lastBar=0;
+ $('#title').firstChild.textContent=sc.name+' ';
+ const m=Math.floor(P.total/60),s=Math.round(P.total%60);
+ $('#sub').textContent=`${P.bars.length} bars · ${m}:${String(s).padStart(2,'0')}${cueBufs.size?` · ${cueBufs.size} cue sound${cueBufs.size>1?'s':''}`:''}${sc.name==='Demo'?' · sample score':''}`;
+ $('#barNo').textContent=first;$('#barNo').className='barno num';$('#barLbl').textContent='Bar';
+ $('#beat').textContent='–';$('#tempo').textContent=P.bars[0]?fmtT(P.bars[0].tempo):'–';$('#meter').textContent=P.bars[0]?.label||'';
+ $('#rep').textContent=$('#cue').textContent=$('#loopc').textContent='';
+ const w=$('#warn');
+ if(P.warns.length){w.hidden=false;w.innerHTML=`<b>${P.warns.length} note${P.warns.length>1?'s':''} on this score</b><ul>${P.warns.slice(0,12).map(x=>`<li>${x.n?'Line '+x.n+': ':''}${esc(x.m)}</li>`).join('')}</ul>`}
+ else{w.hidden=true;w.innerHTML=''}
+ $('#foot').textContent=`Bars run ${first}–${last}. Tap a bar in the strip to start there.`;
+ syncSettings();renderStrip();render();
+ store.set('last',sc.name);
+}
+
+/* ---------- library (IndexedDB) ---------- */
+let dbp=null;
+function db(){if(dbp)return dbp;dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('ctplayer',1);r.onupgradeneeded=()=>r.result.createObjectStore('scores',{keyPath:'name'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+async function dbDo(mode,fn){const d=await db();return new Promise((res,rej)=>{const tx=d.transaction('scores',mode),st=tx.objectStore('scores');const r=fn(st);tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error)})}
+async function saveLib(){
+ if(score.name==='Demo')return;
+ try{await dbDo('readwrite',st=>st.put({name:score.name,text:score.text,saved:Date.now(),cues:[...cueRaw].map(([name,data])=>({name,data}))}))}catch{}
+}
+async function listLib(){try{return(await dbDo('readonly',st=>st.getAll()))||[]}catch{return[]}}
+async function openLib(name){
+ try{const r=await dbDo('readonly',st=>st.get(name));if(!r)return false;
+  stopAll();cueBufs=new Map();cueRaw=new Map();
+  if(r.cues&&r.cues.length){ensureCtx();for(const c of r.cues)await decodeInto(c.name,c.data)}
+  load({name:r.name,text:r.text});return true}catch{return false}
+}
+async function renderLib(){
+ const items=(await listLib()).sort((a,b)=>b.saved-a.saved),ul=$('#libList');
+ ul.innerHTML=items.length?items.map(r=>`<li><span>${esc(r.name)}<small>${new Date(r.saved).toLocaleDateString()} · ${r.cues?.length||0} cue sounds</small></span><button data-open="${esc(r.name)}">Open</button><button data-del="${esc(r.name)}">Delete</button></li>`).join(''):'<li><span>No saved scores yet. Use Open to load a .txt score; it will be kept here.</span></li>';
+}
+$('#libList').addEventListener('click',async e=>{
+ const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
+ if(o){await openLib(o.dataset.open);closeSheets()}
+ if(d){if(d.dataset.sure){try{await dbDo('readwrite',st=>st.delete(d.dataset.del))}catch{}renderLib()}else{d.dataset.sure=1;d.textContent='Sure?'}}
+});
+
+/* ---------- file open ---------- */
+$('#bOpen').onclick=()=>{ensureCtx();$('#file').click()};
+$('#file').onchange=async e=>{
+ const files=[...e.target.files];e.target.value='';if(!files.length)return;
+ const txt=files.find(f=>/\.txt$/i.test(f.name)||f.type.startsWith('text'));
+ const aud=files.filter(f=>f!==txt);
+ if(txt){stopAll();cueBufs=new Map();cueRaw=new Map()}
+ const bad=[];
+ for(const f of aud){if(!(await decodeInto(f.name.replace(/\.[^.]+$/,''),await f.arrayBuffer())))bad.push(f.name)}
+ if(txt)load({name:txt.name.replace(/\.txt$/i,''),text:await txt.text()});
+ else load(score,true);
+ if(bad.length){const w=$('#warn');w.hidden=false;w.innerHTML+=`<p>Couldn't read: ${bad.map(esc).join(', ')}</p>`}
+ saveLib();
+};
+
+/* ---------- sheets ---------- */
+function openSheet(id){closeSheets();$(id).classList.add('open')}
+function closeSheets(){document.querySelectorAll('.sheet.open').forEach(s=>s.classList.remove('open'))}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheets);
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)closeSheets()}));
+$('#bEdit').onclick=()=>{$('#src').value=score.text;$('#saveName').value=score.name==='Demo'?'':score.name;$('#editMsg').textContent='';openSheet('#shEdit')};
+$('#apply').onclick=()=>{stopAll();load({name:score.name,text:$('#src').value},true);$('#editMsg').textContent=P.warns.length?`${P.warns.length} note(s) — see the main screen.`:'Applied.'};
+$('#saveLib').onclick=async()=>{const n=$('#saveName').value.trim();if(!n){$('#editMsg').textContent='Give it a name first.';return}
+ stopAll();load({name:n,text:$('#src').value},true);await saveLib();$('#editMsg').textContent=`Saved as “${n}”.`};
+$('#bLib').onclick=()=>{renderLib();openSheet('#shLib')};
+$('#bSet').onclick=()=>{syncSettings();renderKeys();openSheet('#shSet')};
+
+/* ---------- settings ---------- */
+const togs={sSub:['opt','subdiv'],sFerm:['opt','fermata'],sVoice:['opt','voice'],sFirst:['prefs','first'],sWake:['prefs','wake']};
+function syncSettings(){
+ for(const id in togs){const[o,k]=togs[id],v=!!(o==='opt'?opt[k]:prefs[k]),b=$('#'+id);b.setAttribute('aria-pressed',v);b.textContent=v?'On':'Off'}
+ $('#sSound').value=prefs.sound;$('#sVol').value=prefs.vol;$('#sLead').value=prefs.lead;$('#sGrav').value=prefs.grav;$('#sTrail').value=prefs.trail;
+ $('#oLead').textContent=`Speak ${prefs.lead} ms early to cover the voice's start-up delay`;$('#sFilt').value=opt.barFilt;$('#sLang').value=opt.lang;$('#sDir').value=opt.direction;
+}
+for(const id in togs)$('#'+id).onclick=()=>{const[o,k]=togs[id];if(o==='opt')opt[k]=opt[k]?0:1;else{prefs[k]=!prefs[k];store.set('prefs',prefs)}syncSettings();render()};
+$('#sSound').onchange=e=>{prefs.sound=e.target.value;store.set('prefs',prefs);if(ctx)buildClicks();ensureCtx();playBuf(clicks.b,ctx.currentTime+0.02,1)};
+$('#sVol').oninput=e=>{prefs.vol=+e.target.value;store.set('prefs',prefs);if(master)master.gain.value=prefs.vol};
+$('#sLead').oninput=e=>{prefs.lead=+e.target.value;store.set('prefs',prefs);$('#oLead').textContent=`Speak ${prefs.lead} ms early to cover the voice's start-up delay`};
+$('#sGrav').oninput=e=>{prefs.grav=+e.target.value;store.set('prefs',prefs)};
+$('#sTrail').oninput=e=>{prefs.trail=+e.target.value;store.set('prefs',prefs)};
+$('#sFilt').onchange=e=>opt.barFilt=+e.target.value;
+$('#sLang').onchange=e=>opt.lang=e.target.value;
+$('#sDir').onchange=e=>opt.direction=e.target.value;
+let learning=null;
+const keyName=k=>k===' '?'Space':k;
+function renderKeys(){
+ $('#keyRows').innerHTML=Object.keys(ACT).map(a=>{const ks=Object.keys(keys).filter(k=>keys[k]===a);
+  return`<div class="row"><span>${ACT[a]}<small>${ks.length?ks.map(k=>`<kbd>${esc(keyName(k))}</kbd>`).join(' '):'No key'}</small></span><button class="tog" data-learn="${a}" aria-pressed="${learning===a}">${learning===a?'Press a key…':'Learn'}</button></div>`}).join('');
+}
+$('#keyRows').addEventListener('click',e=>{const b=e.target.closest('[data-learn]');if(!b)return;learning=learning===b.dataset.learn?null:b.dataset.learn;renderKeys();b.blur()});
+$('#keyReset').onclick=()=>{keys={...DEF_KEYS};store.set('keys',keys);learning=null;renderKeys()};
+
+/* ---------- wake lock ---------- */
+let wl=null;
+async function wake(on){
+ try{if(on&&prefs.wake&&navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}
+  else if(!on&&wl){await wl.release();wl=null}}catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(ctx)ctx.resume().catch(()=>{});if(E.on)wake(true)}});
+
+/* ---------- controls ---------- */
+function act(a){
+ if(a==='toggle'){if(E.on)stopAll();else start(barIdx(ui.goto))}
+ else if(a==='release')release();
+ else if(a==='cont'){start(lastBar)}
+}
+// don't leave focus on a tapped button: a pedal sending Space/Enter would otherwise "click" it a second time
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('.sheet'))b.blur()});
+$('#play').onclick=()=>act('toggle');
+$('#cont').onclick=()=>act('cont');
+$('#ferm').addEventListener('pointerdown',e=>{e.preventDefault();release()});
+$('#readout').addEventListener('pointerdown',()=>{if(E.hold)release()});
+const lim={goto:()=>[opt.first,opt.first+P.bars.length-1,1],pickup:()=>[0,16,1],scale:()=>[25,300,5],loopto:()=>[opt.first,opt.first+P.bars.length-1,1]};
+function setField(f,v){const[mn,mx]=lim[f]();v=Math.round(v);if(!isFinite(v))v=ui[f];v=Math.max(mn,Math.min(mx,v));
+ ui[f]=v;if(f==='scale')setScale(v);if(f==='goto'&&ui.loopto<v)ui.loopto=v;render();markSel()}
+document.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{const f=b.dataset.f,[,,st]=lim[f]();setField(f,ui[f]+st*+b.dataset.d)});
+for(const f of Object.keys(lim)){const el=$('#'+f);el.addEventListener('change',()=>setField(f,+el.value));el.addEventListener('keydown',e=>{if(e.key==='Enter'){el.blur()}})}
+$('#loopOn').onclick=()=>{ui.loop=!ui.loop;render();markSel()};
+$('#strip').addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c)return;setField('goto',P.bars[+c.dataset.b].num)});
+const RESET={g:()=>setField('goto',opt.first),u:()=>setField('pickup',P.S.pickup),t:()=>setField('scale',100),l:()=>{ui.loop=!ui.loop;render();markSel()}};
+document.addEventListener('keydown',e=>{
+ if(learning){e.preventDefault();for(const k in keys)if(keys[k]===learning||k===e.key)delete keys[k];keys[e.key]=learning;store.set('keys',keys);learning=null;renderKeys();return}
+ const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'){if(e.key==='Escape')e.target.blur();return}
+ if(document.querySelector('.sheet.open')){if(e.key==='Escape')closeSheets();return}
+ const a=keys[e.key];if(a){e.preventDefault();act(a);return}
+ const k=e.key.toLowerCase();
+ if(RESET[k]){e.preventDefault();if(e.shiftKey)RESET[k]();else{const id={g:'goto',u:'pickup',t:'scale',l:'loopto'}[k];$('#'+id).focus();$('#'+id).select()}}
+});
+
+/* ---------- boot ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+load({name:'Demo',text:DEMO});
+const lastName=store.get('last',null);
+if(lastName&&lastName!=='Demo')openLib(lastName);
+}
+</script>
+</body>
+</html>
