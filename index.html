@@ -834,7 +834,20 @@ async function wake(on){
  try{if(on&&prefs.wake&&navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}
   else if(!on&&wl){await wl.release();wl=null}}catch{}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(ctx)ctx.resume().catch(()=>{});if(E.on)wake(true)}});
+/* Leaving the app (home screen, app switcher, screen lock): iOS takes the audio away and often leaves the old
+   audio connection dead. So stop cleanly when we go to the background, and throw the old connection away when we
+   come back; the next tap on Play / Continue builds a fresh one. Recorded numbers and cue sounds are kept. */
+let wentAway=false;
+function goneAway(){if(wentAway)return;wentAway=true;if(E.on){stopAll();setStatus('Stopped: the app was in the background')}}
+function cameBack(){
+ if(!wentAway)return;wentAway=false;
+ if(ctx){const old=ctx;ctx=null;master=null;try{old.close()}catch{}}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')goneAway();else cameBack()});
+window.addEventListener('pagehide',goneAway);
+window.addEventListener('pageshow',e=>{if(e.persisted){wentAway=true;cameBack()}});
+// set up audio again on the first touch after returning, so Play starts straight away
+document.addEventListener('pointerdown',()=>{if(!ctx)ensureCtx()},{capture:true});
 
 /* ---------- controls ---------- */
 function act(a){
@@ -872,7 +885,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // set up audio (and decode the voice) on the very first touch, so Play starts instantly
-document.addEventListener('pointerdown',()=>ensureCtx(),{once:true,capture:true});
+// (audio is set up on the first touch: see the pointerdown listener above)
 setViz(prefs.viz);
 load({name:'Demo',text:DEMO});
 const lastName=store.get('last',null);
